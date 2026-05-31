@@ -1,0 +1,100 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "test-architect run record",
+  "description": "每次测试执行落盘一条。字段为二期 Discord 看板的数据契约，新增字段可以，删改已有字段不可（会让历史数据失效）。落在 _qa/reports/run_YYYY-MM-DD_HH-MM.json",
+  "type": "object",
+  "required": ["schema_version", "project", "timestamp", "scope", "project_type", "summary", "layers", "results"],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "project": { "type": "string", "description": "项目名" },
+    "timestamp": { "type": "string", "description": "ISO8601，本次执行时间" },
+    "duration_sec": { "type": "number" },
+    "project_type": {
+      "type": "string",
+      "enum": ["backend-fullstack", "frontend-creative", "automation-flow", "game", "cli"]
+    },
+    "scope": {
+      "type": "object",
+      "required": ["mode"],
+      "properties": {
+        "mode": { "type": "string", "enum": ["incremental", "full"] },
+        "baseline": { "type": "string", "description": "增量模式下的基线，如 commit hash / tag / working-tree" },
+        "changed_files": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["total", "passed", "failed_new", "failed_preexisting", "unverified", "manual_pending"],
+      "properties": {
+        "total": { "type": "integer", "description": "自动用例总数" },
+        "passed": { "type": "integer" },
+        "failed_new": { "type": "integer", "description": "本次迭代引入的失败" },
+        "failed_preexisting": { "type": "integer", "description": "疑似既有问题" },
+        "unverified": { "type": "integer", "description": "无机器证据、未验证" },
+        "manual_pending": { "type": "integer", "description": "待人工验证项数" },
+        "pass_rate": { "type": "number", "description": "passed / total，0-1" }
+      }
+    },
+    "layers": {
+      "type": "object",
+      "description": "三层各自的 passed/total",
+      "properties": {
+        "code":       { "type": "object", "properties": { "passed": {"type":"integer"}, "total": {"type":"integer"} } },
+        "functional": { "type": "object", "properties": { "passed": {"type":"integer"}, "total": {"type":"integer"} } },
+        "experience": { "type": "object", "properties": { "passed": {"type":"integer"}, "total": {"type":"integer"} } }
+      }
+    },
+    "results": {
+      "type": "array",
+      "description": "逐项结果",
+      "items": {
+        "type": "object",
+        "required": ["id", "layer", "module", "name", "status"],
+        "properties": {
+          "id": { "type": "string" },
+          "layer": { "type": "string", "enum": ["code", "functional", "experience"] },
+          "module": { "type": "string" },
+          "name": { "type": "string" },
+          "priority": { "type": "string", "enum": ["P0", "P1", "P2"] },
+          "status": { "type": "string", "enum": ["pass", "fail_new", "fail_preexisting", "unverified", "manual_pending", "skipped"] },
+          "duration_ms": { "type": "number" },
+          "evidence_ref": { "type": "string", "description": "证据指向：console 行号 / 截图路径 / HTTP 状态等。无证据项必须为空且 status 不得为 pass" }
+        }
+      }
+    },
+    "new_issues": {
+      "type": "array",
+      "description": "本次发现的问题摘要，供看板高亮",
+      "items": {
+        "type": "object",
+        "properties": {
+          "priority": { "type": "string" },
+          "title": { "type": "string" },
+          "layer": { "type": "string" }
+        }
+      }
+    },
+    "report_md": { "type": "string", "description": "对应人类报告的相对路径" },
+    "review": {
+      "type": "object",
+      "description": "Step 4.5 审核关卡结果。schema_version=1 新增字段，可选。",
+      "properties": {
+        "mode": { "type": "string", "enum": ["selective", "full", "skip"], "description": "审核模式" },
+        "reviewer_model": { "type": "string", "description": "审核者模型 ID" },
+        "verdict": { "type": "string", "enum": ["pass", "re-test", "skipped"] },
+        "retest_count": { "type": "integer", "description": "审核者要求复测的项数" },
+        "retest_items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ref_id": { "type": "string", "description": "原测试ID，新增项填 'new'" },
+              "reason": { "type": "string" },
+              "result": { "type": "string", "enum": ["pass", "fail_new", "fail_preexisting", "unverified"] }
+            }
+          }
+        }
+      }
+    }
+  }
+}
